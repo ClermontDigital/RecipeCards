@@ -8,8 +8,12 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
 
 from .const import CONF_PER_RECIPE_ENTITIES, DEFAULT_PER_RECIPE_ENTITIES, DOMAIN
+
+# Ingredients and steps are one per line, so they need a box that takes several lines
+_MULTILINE = TextSelector(TextSelectorConfig(multiline=True))
 def _validate_color(value) -> str:
     """Local color validator to avoid cross-module import during config flow.
 
@@ -80,6 +84,8 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize options flow."""
         self._config_entry = config_entry
+        # The recipe picked on the "Edit existing recipe" step; the edit form itself doesn't carry it
+        self._edit_recipe_id: str | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Main options menu, using HA's menu UI to avoid schema validation issues."""
@@ -136,9 +142,9 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema({
             vol.Required("title"): str,
             vol.Optional("description", default=""): cv.string,
-            vol.Optional("ingredients", default=""): cv.string,  # one per line
-            vol.Optional("notes", default=""): cv.string,
-            vol.Optional("instructions", default=""): cv.string,  # one per line
+            vol.Optional("ingredients", default=""): _MULTILINE,  # one per line
+            vol.Optional("notes", default=""): _MULTILINE,
+            vol.Optional("instructions", default=""): _MULTILINE,  # one per line
             vol.Optional("color", default="#FFD700"): str,
         })
 
@@ -213,10 +219,13 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_edit_recipe(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Edit selected recipe."""
-        if user_input is None or "recipe_id" not in user_input:
+        if user_input is not None and "recipe_id" in user_input:
+            self._edit_recipe_id = user_input["recipe_id"]
+        # The submitted form has the edited fields but not the id: use the one picked before
+        rid = self._edit_recipe_id
+        if rid is None:
             return await self.async_step_select_recipe({"next": "edit"})
 
-        rid = user_input["recipe_id"]
         storage, coordinator = self._get_storage_and_coordinator()
         if not storage:
             return await self.async_step_init()
@@ -229,9 +238,9 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema({
             vol.Required("title", default=recipe.title): str,
             vol.Optional("description", default=recipe.description or ""): cv.string,
-            vol.Optional("ingredients", default="\n".join(recipe.ingredients or [])): cv.string,
-            vol.Optional("notes", default=recipe.notes or ""): cv.string,
-            vol.Optional("instructions", default="\n".join(recipe.instructions or [])): cv.string,
+            vol.Optional("ingredients", default="\n".join(recipe.ingredients or [])): _MULTILINE,
+            vol.Optional("notes", default=recipe.notes or ""): _MULTILINE,
+            vol.Optional("instructions", default="\n".join(recipe.instructions or [])): _MULTILINE,
             vol.Optional("color", default=recipe.color or "#FFD700"): str,
         })
 
@@ -239,7 +248,10 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
             def _split_lines(value: str) -> list[str]:
                 return [line.strip() for line in (value or "").splitlines() if line.strip()]
 
+            # Start from the whole stored recipe: the form only shows six fields, and the
+            # rest (tags, photo, times, the date it was added) must come through untouched.
             updated = {
+                **recipe.to_dict(),
                 "id": rid,
                 "title": user_input.get("title", recipe.title),
                 "description": user_input.get("description", recipe.description or ""),
@@ -255,6 +267,7 @@ class RecipeCardsOptionsFlow(config_entries.OptionsFlow):
                     await coordinator.async_request_refresh()
             except Exception:  # noqa: BLE001
                 pass
+            self._edit_recipe_id = None
             return await self.async_step_init()
 
         return self.async_show_form(step_id="edit_recipe", data_schema=schema)

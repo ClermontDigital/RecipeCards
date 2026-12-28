@@ -1,21 +1,79 @@
 {
   "config": {
-    "abort": {
-      "single_instance_allowed": "Only one Recipe Cards instance is allowed."
-    },
     "step": {
       "user": {
         "title": "Recipe Cards",
-        "description": "Set up the Recipe Cards integration. No options are required."
+        "description": "Name this recipe section, for example Desserts. You can add more sections later.",
+        "data": {
+          "section_name": "Section name"
+        }
       }
     }
-  }
-  ,
+  },
   "options": {
     "step": {
       "init": {
         "title": "Recipe Cards",
-        "description": "No options here. Add and manage recipes via the Lovelace card or the recipecards.* services in Developer Tools."
+        "description": "Add, edit or delete recipes in this section, rename it, or change its settings. Recipes can also be managed from the Lovelace card or the recipecards.* actions in Developer Tools."
+      },
+      "add_recipe": {
+        "title": "Add new recipe",
+        "data": {
+          "title": "Title",
+          "description": "Description",
+          "ingredients": "Ingredients",
+          "notes": "Notes",
+          "instructions": "Instructions",
+          "color": "Colour"
+        },
+        "data_description": {
+          "ingredients": "One ingredient per line.",
+          "instructions": "One step per line.",
+          "color": "As #RRGGBB, for example #FFD700."
+        }
+      },
+      "select_recipe": {
+        "title": "Edit existing recipe",
+        "data": {
+          "recipe_id": "Recipe"
+        }
+      },
+      "edit_recipe": {
+        "title": "Edit recipe",
+        "description": "Tags, photo, times and the date added are not shown here and are kept as they are.",
+        "data": {
+          "title": "Title",
+          "description": "Description",
+          "ingredients": "Ingredients",
+          "notes": "Notes",
+          "instructions": "Instructions",
+          "color": "Colour"
+        },
+        "data_description": {
+          "ingredients": "One ingredient per line.",
+          "instructions": "One step per line.",
+          "color": "As #RRGGBB, for example #FFD700."
+        }
+      },
+      "select_recipe_delete": {
+        "title": "Delete recipe",
+        "description": "The recipe is deleted as soon as you submit.",
+        "data": {
+          "recipe_id": "Recipe"
+        }
+      },
+      "rename_section": {
+        "title": "Rename this section",
+        "data": {
+          "section_name": "Section name"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "{detail}",
+        "data": {
+          "per_recipe_entities": "One sensor per recipe"
+        }
       }
     }
   }

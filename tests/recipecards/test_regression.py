@@ -894,3 +894,116 @@ async def test_mela_import_end_to_end(hass: HomeAssistant) -> None:
     assert stored[0]["title"] == "Anzac Biscuits"
     assert stored[0]["tags"] == ["Baking", "Biscuits"]
     os.remove(hass.config.path(rel))
+
+
+# ---------------------------------------------------------------- editing through Configure
+
+_FULL = {
+    "title": "Pavlova",
+    "description": "Crisp shell, soft middle",
+    "ingredients": ["6 egg whites", "1.5 cups caster sugar"],
+    "notes": "Cool in the oven",
+    "instructions": ["Whip the whites", "Bake low and slow"],
+    "color": "#AA3366",
+    "image": "https://example.com/pav.jpg",
+    "prep_time": 20,
+    "cook_time": 90,
+    "total_time": 110,
+    "tags": ["Desserts", "Summer"],
+}
+
+
+async def _edit_through_configure(hass: HomeAssistant, entry, recipe_id: str, changes: dict) -> None:
+    """Configure > Edit existing recipe > pick it > submit the form."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "select_recipe"})
+    assert result["step_id"] == "select_recipe"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"recipe_id": recipe_id})
+    assert result["type"] == "form" and result["step_id"] == "edit_recipe"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], changes)
+    assert result["type"] == "menu" and result["step_id"] == "init", "the edit was not saved"
+    await hass.async_block_till_done()
+
+
+async def test_editing_through_configure_keeps_every_other_field(hass: HomeAssistant) -> None:
+    """Regression: the Configure edit form rebuilt the recipe from its six fields, which
+    dropped tags, photo and set times; and the form never saved, because the picked
+    recipe was forgotten by the time it was submitted."""
+    from custom_components.recipecards.models import Recipe
+    from custom_components.recipecards.storage import RecipeStorage
+
+    entry = MockConfigEntry(domain=DOMAIN, title="Desserts", data={})
+    entry.add_to_hass(hass)
+    pre = RecipeStorage(hass, entry.entry_id)
+    await pre.async_add_recipe(Recipe.from_dict(
+        {**_FULL, "id": "pav", "added": "2025-03-04", "added_approx": True}))
+    await pre.async_add_recipe(Recipe(id="other", title="Anzac Biscuits", tags=["Biscuits"]))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    before = {r["id"]: r for r in await _storage_recipes(hass, entry)}
+    # every field of the model is populated, so nothing can go missing unnoticed
+    assert all(v not in (None, "", [], False) for v in before["pav"].values()), before["pav"]
+
+    await _edit_through_configure(hass, entry, "pav", {
+        "title": "Pavlova (Nana's)",
+        "description": before["pav"]["description"],
+        "ingredients": "6 egg whites\n1.5 cups caster sugar\n1 tsp vinegar",
+        "notes": before["pav"]["notes"],
+        "instructions": "\n".join(before["pav"]["instructions"]),
+        "color": before["pav"]["color"],
+    })
+
+    after = {r["id"]: r for r in await _storage_recipes(hass, entry)}
+    assert after["pav"] == {
+        **before["pav"],
+        "title": "Pavlova (Nana's)",
+        "ingredients": ["6 egg whites", "1.5 cups caster sugar", "1 tsp vinegar"],
+    }
+    assert after["other"] == before["other"], "editing one recipe touched another"
+
+
+async def test_editing_through_configure_keeps_favourites(hass: HomeAssistant, hass_ws_client) -> None:
+    """Favourites are kept by recipe id, so they must survive an edit."""
+    entry = await _setup(hass)
+    await hass.services.async_call(
+        DOMAIN, "add_recipe", {"config_entry_id": entry.entry_id, **_FULL}, blocking=True)
+    await hass.async_block_till_done()
+    recipe_id = (await _storage_recipes(hass, entry))[0]["id"]
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "recipecards/favorite_set", "recipe_id": recipe_id, "favorite": True})
+    assert (await client.receive_json())["success"]
+
+    await _edit_through_configure(hass, entry, recipe_id, {"title": "Pav"})
+
+    stored = (await _storage_recipes(hass, entry))[0]
+    assert stored["id"] == recipe_id and stored["title"] == "Pav"
+    assert stored["tags"] == _FULL["tags"] and stored["image"] == _FULL["image"]
+    await client.send_json_auto_id({"type": "recipecards/recipe_list"})
+    [listed] = (await client.receive_json())["result"]
+    assert listed["id"] == recipe_id and listed["_favorite"] is True
+
+
+async def test_configure_forms_have_labels() -> None:
+    """Every Configure step and field has a title or label in en.json."""
+    import json
+    from pathlib import Path
+
+    import custom_components.recipecards as integration
+
+    steps = json.loads(
+        (Path(integration.__file__).parent / "translations" / "en.json").read_text()
+    )["options"]["step"]
+    assert "No options here" not in steps["init"]["description"]
+    recipe_fields = {"title", "description", "ingredients", "notes", "instructions", "color"}
+    assert set(steps["add_recipe"]["data"]) == recipe_fields
+    assert set(steps["edit_recipe"]["data"]) == recipe_fields
+    assert set(steps["select_recipe"]["data"]) == {"recipe_id"}
+    assert set(steps["select_recipe_delete"]["data"]) == {"recipe_id"}
+    assert set(steps["rename_section"]["data"]) == {"section_name"}
+    assert set(steps["settings"]["data"]) == {"per_recipe_entities"}
+    assert "{detail}" in steps["settings"]["description"]
