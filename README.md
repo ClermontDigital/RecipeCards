@@ -91,7 +91,7 @@ If you use YAML‑mode dashboards, add a resource manually:
 lovelace:
   resources:
     - url: /recipecards/recipecards-card.js
-      type: js
+      type: module
 ```
 
 ## Importing from other apps

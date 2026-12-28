@@ -1,12 +1,6 @@
 {
   "domain": "recipecards",
   "name": "Recipe Cards",
-  "version": "2.8.0",
-  "documentation": "https://github.com/ClermontDigital/RecipeCards",
-  "requirements": [],
-  "dependencies": [
-    "http"
-  ],
   "after_dependencies": [
     "frontend",
     "lovelace"
@@ -14,7 +8,13 @@
   "codeowners": [
     "@ClermontDigital"
   ],
-  "issue_tracker": "https://github.com/ClermontDigital/RecipeCards/issues",
   "config_flow": true,
-  "iot_class": "local_push"
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/ClermontDigital/RecipeCards",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/ClermontDigital/RecipeCards/issues",
+  "requirements": [],
+  "version": "2.8.0"
 }
