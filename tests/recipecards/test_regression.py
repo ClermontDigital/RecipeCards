@@ -1007,3 +1007,30 @@ async def test_configure_forms_have_labels() -> None:
     assert set(steps["rename_section"]["data"]) == {"section_name"}
     assert set(steps["settings"]["data"]) == {"per_recipe_entities"}
     assert "{detail}" in steps["settings"]["description"]
+
+
+# ---------------------------------------------------------------- per-recipe devices
+
+async def test_recipe_devices_link_to_the_collection_by_device_id(hass: HomeAssistant, caplog) -> None:
+    """`via_device` in DeviceInfo is deprecated (gone in 2027.8): the link is `via_device_id` now."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Desserts", data={}, options={"per_recipe_entities": True})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    for title in ("Pavlova", "Anzac Biscuits"):  # one added after setup exercises the listener
+        await hass.services.async_call(
+            DOMAIN, "add_recipe", {"config_entry_id": entry.entry_id, "title": title}, blocking=True)
+        await hass.async_block_till_done()
+
+    registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    collection = registry.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    assert collection is not None and collection.name == "Recipe Cards"
+    recipe_devices = [d for d in devices if d.id != collection.id]
+    assert sorted(d.name for d in recipe_devices) == ["Anzac Biscuits", "Pavlova"]
+    assert all(d.via_device_id == collection.id for d in recipe_devices)
+    assert "via_device" not in caplog.text.replace("via_device_id", "")
+    assert "deprecated" not in caplog.text

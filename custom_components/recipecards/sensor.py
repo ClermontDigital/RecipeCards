@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import DeviceInfo
@@ -14,6 +15,10 @@ from homeassistant.helpers.entity import DeviceInfo
 from .const import CONF_PER_RECIPE_ENTITIES, DEFAULT_PER_RECIPE_ENTITIES, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+
+# `via_device` (the parent's identifier) is deprecated and goes in Home Assistant 2027.8;
+# its replacement `via_device_id` (the parent's device id) only exists in newer versions.
+_HAS_VIA_DEVICE_ID = "via_device_id" in getattr(DeviceInfo, "__annotations__", {})
 
 
 async def async_setup_entry(
@@ -34,10 +39,19 @@ async def async_setup_entry(
         async_add_entities(entities)
         return
 
+    # Each recipe's device hangs off the collection's device. Make sure that one exists
+    # first (same details as RecipeCardsCollectionSensor.device_info) and keep its id.
+    collection_device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id,
+        identifiers={(DOMAIN, config_entry.entry_id)},
+        name="Recipe Cards",
+        manufacturer="recipecards",
+    ).id
+
     # Track and add one sensor per recipe so each appears as its own device
     known_ids: set[str] = set()
     for recipe in (coordinator.data or []):
-        entities.append(RecipeSensor(coordinator, config_entry, recipe.id))
+        entities.append(RecipeSensor(coordinator, config_entry, recipe.id, collection_device_id))
         known_ids.add(recipe.id)
 
     async_add_entities(entities)
@@ -49,7 +63,9 @@ async def async_setup_entry(
         new_entities: list[SensorEntity] = []
         for recipe in coordinator.data:
             if recipe.id not in known_ids:
-                new_entities.append(RecipeSensor(coordinator, config_entry, recipe.id))
+                new_entities.append(
+                    RecipeSensor(coordinator, config_entry, recipe.id, collection_device_id)
+                )
                 known_ids.add(recipe.id)
         if new_entities:
             async_add_entities(new_entities)
@@ -131,10 +147,13 @@ class RecipeCardsCollectionSensor(CoordinatorEntity, SensorEntity):
 class RecipeSensor(CoordinatorEntity, SensorEntity):
     """One sensor per recipe so each appears as its own device."""
 
-    def __init__(self, coordinator, config_entry: ConfigEntry, recipe_id: str) -> None:
+    def __init__(
+        self, coordinator, config_entry: ConfigEntry, recipe_id: str, via_device_id: str
+    ) -> None:
         super().__init__(coordinator)
         self._config_entry = config_entry
         self._recipe_id = recipe_id
+        self._via_device_id = via_device_id
 
         # Names and IDs fill in from current data at init; will update on refresh
         recipe = self._find()
@@ -168,6 +187,14 @@ class RecipeSensor(CoordinatorEntity, SensorEntity):
     def device_info(self) -> DeviceInfo:
         recipe = self._find()
         title = recipe.title if recipe else "Recipe"
+        if _HAS_VIA_DEVICE_ID:
+            return DeviceInfo(
+                identifiers={(DOMAIN, f"{self._config_entry.entry_id}:{self._recipe_id}")},
+                name=title,
+                manufacturer="recipecards",
+                via_device_id=self._via_device_id,
+            )
+        # Older Home Assistant: the parent is still named by its identifier
         return DeviceInfo(
             identifiers={(DOMAIN, f"{self._config_entry.entry_id}:{self._recipe_id}")},
             name=title,
