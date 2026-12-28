@@ -7,7 +7,7 @@ observable against a running Home Assistant, which is why the original suite
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.recipecards.const import DOMAIN
 from custom_components.recipecards.models import Recipe
@@ -568,7 +568,7 @@ async def test_existing_recipes_are_seeded_with_the_section_name(hass: HomeAssis
     """Upgrading should populate tags from the section, without touching anything else."""
     from custom_components.recipecards.models import Recipe
     from custom_components.recipecards.storage import RecipeStorage
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(domain=DOMAIN, title="Desserts", data={})
     entry.add_to_hass(hass)
@@ -587,7 +587,7 @@ async def test_existing_recipes_are_seeded_with_the_section_name(hass: HomeAssis
 async def test_seeding_does_not_overwrite_existing_tags(hass: HomeAssistant) -> None:
     from custom_components.recipecards.models import Recipe
     from custom_components.recipecards.storage import RecipeStorage
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(domain=DOMAIN, title="Desserts", data={})
     entry.add_to_hass(hass)

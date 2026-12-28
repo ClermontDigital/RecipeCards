@@ -40,3 +40,6 @@ home-assistant_v2.db
 *.log 
 # Node dependencies (never commit these)
 node_modules/
+
+# Test run leftovers
+tests/testing_config/
