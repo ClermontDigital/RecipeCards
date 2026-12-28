@@ -1,3 +1,21 @@
+## 2.8.1
+
+- **Editing a recipe from Configure works, and keeps everything.** *Settings > Devices & services > Recipe
+  Cards > Configure > Edit existing recipe* went back to the recipe picker when you submitted the form, so
+  the edit was never saved; and had it saved, it would have dropped the recipe's tags, photo and set times,
+  because it rebuilt the recipe from the six fields on the form. It now saves, and everything the form
+  doesn't show (tags, photo, times, the date added, favourites) is kept as it was.
+- Ingredients, method and notes on the Configure forms are boxes that take several lines, one ingredient or
+  step per line. Every Configure form and field has a proper title and label, the menu no longer says
+  "No options here", and the Settings form shows its explanation.
+- Per-recipe devices (the optional *One sensor per recipe* setting) link to the collection the way Home
+  Assistant now asks for (`via_device_id`). The old way is removed in Home Assistant 2027.8. Older Home
+  Assistant versions keep using the old way.
+- Housekeeping: tests moved to `pytest-homeassistant` (the old plugin is discontinued); a Validate workflow
+  runs hassfest, the HACS check, the Python tests and the card tests; `hacs.json` and `manifest.json` tidied
+  to pass those checks; the README's YAML resource example uses `type: module`; version numbers in the README
+  badge and `pyproject.toml` caught up.
+
 ## 2.8.0
 
 - **Recipe Showcase card** (`custom:recipecards-showcase-card`), a shop window for the recipe box: one recipe

@@ -1587,7 +1587,7 @@
     }
   }
 
-  const RC_VERSION = '2.8.0';
+  const RC_VERSION = '2.8.1';
   try {
     RecipeCardsCard.scaleParts = scaleParts;  // for tests
     RecipeCardsCard.addedLabel = addedLabel;  // for tests
